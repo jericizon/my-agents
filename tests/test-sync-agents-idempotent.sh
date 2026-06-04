@@ -52,6 +52,7 @@ RULES
 cp "$REPO_ROOT/sync-agents.sh" "$WORKDIR/"
 cp "$REPO_ROOT/update-skills.sh" "$WORKDIR/"
 cp "$REPO_ROOT/setup-superpowers-fork.sh" "$WORKDIR/"
+cp "$REPO_ROOT/setup-agents.sh" "$WORKDIR/"
 cp "$REPO_ROOT/install-global-rules.sh" "$WORKDIR/"
 cp "$REPO_ROOT/README.md" "$WORKDIR/"
 cp "$REPO_ROOT/.gitignore" "$WORKDIR/"
@@ -80,5 +81,9 @@ fi
 
 test -f "$WORKDIR/superpowers-agents/skills/sample-skill/SKILL.md"
 test -f "$WORKDIR/superpowers-agents/skills/custom-skill/SKILL.md"
+test -L "$HOME_DIR/.agents"
+test "$(readlink "$HOME_DIR/.agents")" = "$WORKDIR/superpowers-agents"
+test -L "$HOME_DIR/.claude/skills"
+test "$(readlink "$HOME_DIR/.claude/skills")" = "$WORKDIR/superpowers-agents/skills"
 
 echo "PASS: sync-agents is idempotent for tracked repo files"
