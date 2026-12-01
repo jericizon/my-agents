@@ -141,9 +141,10 @@ Contract:
 
 ## Step 7 — Deliver
 
-1. Save to `<workspace>/_shared/daily-reports/<from>-<to>.md`, running `mkdir -p` first. If the user named a location, or points to an earlier report, save next to it with a `-full` suffix. Never overwrite an existing report.
-2. For a window of 3 days or fewer, print the whole report in chat. For longer windows, print the Summary table and the file path.
-3. Mention any credential warning from Step 2.
+1. Save to the shared reports dir — `~/Workspace/_shared/daily-reports/`, falling back to `~/workspace/_shared/daily-reports/` when `~/Workspace` does not exist — running `mkdir -p` first. This location is fixed; never save reports elsewhere unless the user names a specific location.
+2. File name: `<yyyy>-<mm>-<dd>-<timestamp>-<from>-to-<to>.md` — generation date and local time, then the report window, e.g. `2026-12-02-014600-2026-11-27-to-2026-11-27.md`. If the user points to an earlier report, save next to it with a `-full` suffix. Never overwrite an existing report.
+3. For a window of 3 days or fewer, print the whole report in chat. For longer windows, print the Summary table and the file path.
+4. Mention any credential warning from Step 2.
 
 ## Edge cases
 
@@ -162,3 +163,4 @@ Contract:
 | Guessing a ticket for keyless work | Use a descriptive activity key with `—` as the ticket |
 | One bullet per prompt or command | Synthesise 1–4 bullets of what was achieved |
 | IPs, usernames or tokens in bullets | Server roles only; credentials are reported to the user, never written down |
+| Saving the report in a repo or ad-hoc directory | Always save to `~/Workspace/_shared/daily-reports/` (`~/workspace/...` fallback) with the timestamped file name |
