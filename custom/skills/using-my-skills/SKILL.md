@@ -36,6 +36,7 @@ Invoke relevant or requested skills BEFORE any response or action — including 
 Task arrives
     │
     ├── Vague idea / unclear intent? ─────→ brainstorming (clarity gate — see below)
+    ├── Building or updating a feature? ──→ goal (when available)
     ├── Have requirements, need a plan? ──→ writing-plans
     ├── Executing a plan? ────────────────→ executing-plans
     ├── Starting implementation? ──────────→ branch check: stay on current branch, no worktrees; on main/master/develop/dev/staging → suggest a feature branch first
@@ -52,6 +53,8 @@ Task arrives
     ├── Writing or editing a skill? ─────→ writing-skills
     └── Session went wrong? ─────────────→ diagnosing-superpowers
 ```
+
+When a `goal` skill is available (often exposed as `/goal`), invoke it before planning or implementation whenever building or updating a feature. If it is not available, continue with the normal pipeline.
 
 Take the union of applicable skills, then prune to the smallest effective set — over-applying skills is a failure, not thoroughness. Order by phase: understand → plan → build → validate → ship.
 
@@ -104,7 +107,7 @@ Non-negotiable, across all skills:
 
 | Task type | Efficient combination (after pruning) |
 |-----------|----------------------------------------|
-| New feature | brainstorming → writing-plans → executing-plans → test-driven-development → verification-before-completion |
+| New or updated feature | goal (when available) → brainstorming → writing-plans → executing-plans → test-driven-development → verification-before-completion |
 | Bug fix | systematic-debugging → test-driven-development → verification-before-completion |
 | Refactor | writing-plans → executing-plans → test-driven-development → verification-before-completion |
 | Frontend / landing page (new build) | brainstorming → ui-ux-pro-max → implementation → using-my-qa |
