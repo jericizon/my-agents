@@ -1,6 +1,6 @@
 ---
 name: using-my-qa
-description: Use when the user asks for QA, real browser or headless end-to-end testing, live user-style validation against an already running application, or when tests pass but the app still breaks for real users. Drives the live UI (or the API directly) with realistic data, captures screenshots only as bug evidence, and rectifies every error found — diagnose, fix at the correct layer, re-run, lock in with a regression test.
+description: Use when the user asks for QA, real browser or headless end-to-end testing, live user-style validation against an already running application, or when tests pass but the app still breaks for real users. Drives the live UI (or the API directly) with realistic data, captures screenshots only to document bugs, and rectifies every error found — diagnose, fix at the correct layer, re-run, lock in with a regression test.
 ---
 
 # Using My QA
@@ -38,7 +38,7 @@ Do not use when:
 - When something breaks, **diagnose the real cause before touching code** — invoke `systematic-debugging`. Do not guess-patch.
 - Fix the **smallest safe thing** that removes the defect and preserves the flow. Frontend format bug → fix the frontend; genuine backend contract gap → fix the backend; ambiguous contract → surface it, don't silently pick a side. After every fix, rerun the failed portion first, then the full objective.
 - **Every real defect ends as a regression test** that reproduces the exact failing input. Not optional — it is the point of the skill.
-- **No video recording. Screenshots only as bug evidence** — capture a screenshot when a failure occurs so the bug is visible and reproducible, saved to `<project shared dir>/qa-artifacts/<timestamp>_<feature>/` (Shared Workspace Artifacts in global rules). Do not take milestone screenshots of passing steps.
+- **No video recording. Screenshots only to document bugs** — capture a screenshot when a failure occurs so the bug is visible and reproducible, saved to `<project shared dir>/qa-artifacts/<timestamp>_<feature>/` (Shared Workspace Artifacts in global rules). Do not take milestone screenshots of passing steps.
 
 ## Runtime
 
@@ -93,7 +93,7 @@ If neither browser tooling nor HTTP access is possible, report `BLOCKED` with th
 9. **Run the Edge Matrix** on the highest-risk fields.
 10. **On any break: screenshot the failure state**, then diagnose via `systematic-debugging`, fix the smallest thing at the correct layer, re-run that case, then re-run the full objective.
 11. **Fool-proof it** — for each defect fixed, add/update a test that feeds the exact failing input and asserts the corrected behavior, beside the existing tests, reusing fixtures. Confirm it fails without the fix and passes with it. Note in one line why the old tests missed it.
-12. **Report** — what was exercised, what broke, the real cause, the fix, the test that now guards it, and where the bug-evidence screenshots live.
+12. **Report** — what was exercised, what broke, the real cause, the fix, the test that now guards it, and where the bug screenshots live.
 
 ## Realistic Data Playbook
 
@@ -124,11 +124,11 @@ If neither browser tooling nor HTTP access is possible, report `BLOCKED` with th
 - **Cross-field rules** → end date before start date, total ≠ sum of lines, dependent-field combinations.
 - **Idempotency / double-submit** → clicking save twice doesn't duplicate or corrupt.
 
-## Bug Evidence
+## Bug Captures
 
 - Screenshot only on failure — the broken state, the error message, the wrong persisted value. Passing steps need no artifacts.
 - Save to `<project shared dir>/qa-artifacts/<timestamp>_<feature>/` with incremental IDs (`001.png`, `002.png`), one per distinct failure.
-- Each screenshot pairs with the request/response evidence for that failure in the report.
+- Each screenshot pairs with the request/response detail for that failure in the report.
 
 ## Diagnosing a Break (don't guess-patch)
 

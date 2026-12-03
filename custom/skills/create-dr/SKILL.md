@@ -7,7 +7,7 @@ description: Use when the user asks for a daily report, DR, standup report, time
 
 ## Overview
 
-Build a per-day, per-activity work report for a local-time window across the whole workspace. Evidence comes from:
+Build a per-day, per-activity work report for a local-time window across the whole workspace. Activity data comes from:
 
 - git commits by the user in every repository under the workspace, plus today's uncommitted changes
 - Claude Code session logs (`~/.claude/projects/*/*.jsonl`): what the user asked for, and commands run on remote servers (ssh, scp, rsync, systemctl, …)
@@ -16,18 +16,18 @@ That second source picks up the work git never sees: server maintenance, inciden
 
 Core principles:
 
-- **Evidence or silence.** Every bullet traces to a commit or a session event. Never invent work to fill a day.
+- **Traceable or silence.** Every bullet traces to a commit or a session event. Never invent work to fill a day.
 - **Read-only.** Never write to, stage or commit in the user's repositories, and never touch a remote server while building the report.
 - **First-person outcome narrative.** The report should read like the user's own daily report: task accomplishments and outcomes, not assistant activity narration.
-- **No implementation noise by default.** Omit estimated hours, commit ids, branch names, commit timestamps, and repository-path evidence lines unless the user explicitly asks for them.
-- **Reproducible evidence mapping.** Use `dr.py hours` as an internal coverage check; do not surface its hour estimates unless requested.
+- **No implementation noise by default.** Omit estimated hours, commit ids, branch names, commit timestamps, and repository-path detail lines unless the user explicitly asks for them.
+- **Reproducible activity mapping.** Use `dr.py hours` as an internal coverage check; do not surface its hour estimates unless requested.
 - **No secrets.** Never copy tokens, passwords, keys or server IPs into the report.
 
 ## Step 1 — Resolve the window
 
 Default: today, local midnight → now. Parse natural ranges in the machine's local timezone ("yesterday", "last week", "nov 1 to nov 24", "10pm nov 21 to 9pm nov 22"). Work belongs to the local calendar date it happened on.
 
-## Step 2 — Collect evidence
+## Step 2 — Collect activity data
 
 ```bash
 python3 <skill-dir>/scripts/dr.py collect --since 2026-11-01 --until 2026-11-24 --out <scratchpad>/evidence.json
@@ -41,9 +41,9 @@ python3 <skill-dir>/scripts/dr.py collect --since 2026-11-01 --until 2026-11-24 
   - `T`: the session's active blocks. Use them to pick slice boundaries.
   - `P`: a user prompt, cut to 300 characters.
   - `R`: a remote/server command. IPs appear as stable aliases (`host1`, `host2`, …); work out each server's role from the prompts.
-- If the output ends with `WARNING: possible pasted credentials`, tell the user which sessions hold a pasted credential and that it is stored in plain text in the session log. Recommend revoking it. The evidence file already has it redacted.
+- If the output ends with `WARNING: possible pasted credentials`, tell the user which sessions hold a pasted credential and that it is stored in plain text in the session log. Recommend revoking it. The collected file already has it redacted.
 
-## Step 3 — Map evidence to activities
+## Step 3 — Map activity data to activities
 
 Read every `S` block and decide what work it was. Write `<scratchpad>/mapping.json`:
 
@@ -80,7 +80,7 @@ If Jira or Azure DevOps tools are available, look up every ticket key's summary 
 python3 <skill-dir>/scripts/dr.py hours <scratchpad>/evidence.json <scratchpad>/mapping.json
 ```
 
-Use the output as an internal completeness check: unmapped commits, unmapped session events, or activities that were accidentally merged. Fix the mapping and rerun until the evidence is fully accounted for or intentionally ignored.
+Use the output as an internal completeness check: unmapped commits, unmapped session events, or activities that were accidentally merged. Fix the mapping and rerun until everything is accounted for or intentionally ignored.
 
 Do **not** copy the hour estimates into the default report. If the user explicitly asks for hours or a timesheet, use the printed numbers exactly and add only the hour columns/notes needed for that request.
 
@@ -101,7 +101,7 @@ The default report is a first-person, task-oriented Markdown report in this exac
 |---|---|---|
 | 2026-11-27 Fri | PBI implementation, validation, PR updates, QA evidence cleanup, and board triage | None |
 
-No work evidence was found on <date> within the partial <time range> slice.   ← omit this line when empty
+No work activity was found on <date> within the partial <time range> slice.   ← omit this line when empty
 
 ## Tasks Completed
 
@@ -130,9 +130,9 @@ Contract:
 
 - Write as the user's own report. Use first-person possessive where helpful: “Reviewed my assigned PBIs…”, “Implemented…”, “Verified that I did not…”. Never write “the assistant”, “Reviewed only PBIs assigned to <name>…”, or other agent/activity-log narration.
 - Use past-tense accomplishment bullets. Focus on what was completed, what was validated, what PR/ticket was updated, and any remaining blocker.
-- The default report must omit estimated hours, hour-estimation explanations, commit ids, branch names, commit timestamps, repository-path evidence lines, and raw command lines. If the user explicitly asks for one of those details, include only the requested detail.
-- Ticket numbers, PR numbers, blocker names, and environment names may remain when they are useful handoff evidence.
-- **Summary:** one row per active date, in chronological order, with the weekday. Use `None` for server changes when no remote server or cloud environment was changed. The line after the table lists dates in the window with no evidence.
+- The default report must omit estimated hours, hour-estimation explanations, commit ids, branch names, commit timestamps, repository-path detail lines, and raw command lines. If the user explicitly asks for one of those details, include only the requested detail.
+- Ticket numbers, PR numbers, blocker names, and environment names may remain when they are useful handoff detail.
+- **Summary:** one row per active date, in chronological order, with the weekday. Use `None` for server changes when no remote server or cloud environment was changed. The line after the table lists dates in the window with no activity.
 - **Tasks Completed:** no hours column. Use the same ordering as Detail; chronological execution order is preferred unless the user asks for another grouping. The Ticket column is `—` when there is no key.
 - **Detail:** one `##` or `###` section per active date. Each activity is a bold line, `**TICKET — Title**`, or `**Title**` when there is no real ticket, followed by 1–4 first-person past-tense bullets synthesised from the prompts, commits, and `R` lines.
 - `[server]` at the start of any bullet whose work ran on a remote server.
@@ -148,7 +148,7 @@ Contract:
 
 ## Edge cases
 
-- **No evidence in the window:** say so plainly and suggest a wider range or a different `--author`.
+- **No activity in the window:** say so plainly and suggest a wider range or a different `--author`.
 - **No ticket keys anywhere:** render the report with `—` tickets and descriptive activities.
 - **No session logs:** the report is git-only. Mention that limitation in chat without adding implementation noise to the report.
 
@@ -157,8 +157,8 @@ Contract:
 | Mistake | Correct behaviour |
 |---|---|
 | Scanning only the current repository | `collect` scans the whole workspace, so run it from anywhere |
-| Reporting only commits | Session prompts and `R` lines are evidence; server work gets `[server]` bullets |
-| Showing internal evidence noise by default | Keep commit ids, branch names, timestamps, repository paths, and hour estimates out unless the user explicitly asks for them |
+| Reporting only commits | Session prompts and `R` lines are traceable activity; server work gets `[server]` bullets |
+| Showing internal noise by default | Keep commit ids, branch names, timestamps, repository paths, and hour estimates out unless the user explicitly asks for them |
 | Writing assistant narration | Write first-person user accomplishments such as “Implemented…” or “Reviewed my assigned PBIs…” |
 | Guessing a ticket for keyless work | Use a descriptive activity key with `—` as the ticket |
 | One bullet per prompt or command | Synthesise 1–4 bullets of what was achieved |
