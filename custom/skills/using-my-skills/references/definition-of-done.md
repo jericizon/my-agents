@@ -54,7 +54,7 @@ The depth behind these items lives in `requesting-code-review`.
 
 - **Per task**: confirm the Correctness and Quality sections before checking the task off.
 - **Per feature**: confirm Integration and Documentation before considering the feature complete.
-- **Per release**: the full checklist is the floor; `verification-before-completion` adds the final evidence gate on top.
+- **Per release**: the full checklist is the floor; `verification-before-completion` adds the final verification gate on top.
 
 Tailor the list to the project once, then reuse it unchanged. A Definition of Done that is renegotiated every sprint is not a Definition of Done.
 

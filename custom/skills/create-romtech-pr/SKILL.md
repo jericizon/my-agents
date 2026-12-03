@@ -15,10 +15,10 @@ Core rules:
 - **Target is always `dev`.** Never `main` or `qa` (those are pipeline-promoted).
 - **Source is the current related feature branch** (`JI/PBI/<ticket>` by convention) — never `main`/`dev`/`qa`.
 - **Summary lives in the description**, drafted from commits + ticket and **confirmed with the user before creating or updating**.
-- **Proof is attached only when available.** Generating new proof (e.g. screenshots via `using-my-presenter`) requires the user's explicit OK first.
-- **Video proof lives on the PBI ticket.** Videos are not attachable to an Azure DevOps PR — upload the video as a work-item attachment on the PBI and link that attachment URL in the PR description. No ticket means **no video at all**: screenshots are the default proof, never external hosting.
+- **Preview material is attached only when available.** Generating new preview material (e.g. screenshots via `using-my-presenter`) requires the user's explicit OK first.
+- **Video previews live on the PBI ticket.** Videos are not attachable to an Azure DevOps PR — upload the video as a work-item attachment on the PBI and link that attachment URL in the PR description. No ticket means **no video at all**: screenshots are the default preview material, never external hosting.
 - **The PBI ticket gets a deduplicated comment.** After the PR is created or reused, post a **rich** comment on the ticket (summary + changes + verification) only when it is not already present; on later runs, post only materially new information. **Never link the PR inside the comment** — Azure DevOps already links the PR on the ticket (ArtifactLink); a PR link in the comment is redundant noise.
-- **No local paths.** Never reference local filesystem paths in a PR description, PBI comment, or PR thread — `docs/client-demo/` scratch copies, `/home/...`, `/tmp/...`, `_shared/...`, or any note that evidence is "organized under" a directory. Only `dev.azure.com` attachment URLs count as proof references; local capture directories are for the author alone. Before posting, scan the text for path-shaped strings and delete the note.
+- **No local paths.** Never reference local filesystem paths in a PR description, PBI comment, or PR thread — `docs/client-demo/` scratch copies, `/home/...`, `/tmp/...`, `_shared/...`, or any note that captures are "organized under" a directory. Only `dev.azure.com` attachment URLs count as preview references; local capture directories are for the author alone. Before posting, scan the text for path-shaped strings and delete the note.
 - **No broken links.** Every URL that goes into a comment, PR description or report is verified first: `curl -o /dev/null -sw "%{http_code}"` must return `200` (send the ADO bearer token for `dev.azure.com` links). Build links only from the canonical formats below and from URLs actually returned by API responses — never invent a URL shape.
 - **One PR per piece of work.** Query the exact source→dev pair before creating; if an active PR exists, reuse it and update only stale metadata instead of duplicating.
 - **Reruns are idempotent.** Apart from restoring required draft state, if nothing material changed since the last run, do not touch the PR description, attachments, PBI comments, or PR threads — report the existing state and stop.
@@ -64,7 +64,7 @@ az repos pr list \
 
 - Collect what already exists in this session: QA screenshots, presenter session dirs, demo docs.
 - Attach images (PNG/JPG) to the PR via the attachments REST API (below); keep each under ~4 MB — resize/compress otherwise. Attachments appear in the PR's **Attachments** tab (viewable/downloadable); they do not render inline in the description.
-- **Video:** not attachable to an Azure DevOps PR — upload it as a **PBI ticket attachment** (API below) and link that attachment URL in the description as `[Demo video](<attachment-url>)`. Video requires a PBI ticket: with no ticket, or when the upload fails, **drop the video and keep screenshots only** as the default proof — never host the video externally (OneDrive/Share/stream) or link it from the PR. Upload happens now (before PR creation/update) because the description needs the link.
+- **Video:** not attachable to an Azure DevOps PR — upload it as a **PBI ticket attachment** (API below) and link that attachment URL in the description as `[Demo video](<attachment-url>)`. Video requires a PBI ticket: with no ticket, or when the upload fails, **drop the video and keep screenshots only** as the default preview — never host the video externally (OneDrive/Share/stream) or link it from the PR. Upload happens now (before PR creation/update) because the description needs the link.
 - Before uploading, fetch the PBI with relations and reuse an existing `AttachedFile` whose `attributes.name` matches the video basename. Treat the basename as the artifact identity; if a regenerated video has different content, give it a versioned filename instead of overwriting or deleting the old attachment.
 
 ```bash
@@ -87,13 +87,13 @@ curl -sS -X PATCH \
   -H "Content-Type: application/json-patch+json" \
   -d '[{"op":"add","path":"/relations/-","value":{"rel":"AttachedFile","url":"<attachment-url>","attributes":{"comment":"Demo video"}}}]'
 ```
-- No proof yet but the change is UI-visible and proof would help? **ASK the user** whether to run `using-my-presenter` (screenshots/docs mode) to generate it. Never generate proof without asking.
+- No preview material yet but the change is UI-visible and a preview would help? **ASK the user** whether to run `using-my-presenter` (screenshots/docs mode) to generate it. Never generate preview material without asking.
 
 ## Step 4 — Confirm before creating or updating
 
 Show the user: create or update (PR number when one exists), title, full description including any video link, source → `dev`, preview list, and draft status. For an update, show material differences or state that no metadata update is needed. Get an explicit OK; ask whether anything is missing (reviewers, work-item links). The PBI comment (Step 6) is derived from the approved summary — no second confirmation round.
 
-## Step 5 — Create or reuse the draft PR and attach proof
+## Step 5 — Create or reuse the draft PR and attach preview material
 
 Use the active-PR lookup from Step 1.
 
@@ -161,7 +161,7 @@ curl -sS \
   "https://dev.azure.com/ROMTechInc/ROMTech%20Solutions/_apis/git/repositories/ROMTechStaffApp/pullRequests/<pr-id>/attachments?api-version=7.1" \
   -H "Authorization: Bearer $ADO_TOKEN"
 
-# Upload only missing/new proof; the file name is part of the path (URL-encode spaces)
+# Upload only missing/new preview files; the file name is part of the path (URL-encode spaces)
 curl -sS -X POST \
   "https://dev.azure.com/ROMTechInc/ROMTech%20Solutions/_apis/git/repositories/ROMTechStaffApp/pullRequests/<pr-id>/attachments/<screenshot.png>?api-version=7.1" \
   -H "Authorization: Bearer $ADO_TOKEN" \
@@ -177,8 +177,8 @@ Comments are an event log; the PR description is the canonical summary. Never re
 
 - **New PR:** post one full rich PBI comment headed `## PR opened — <title>`.
 - **Existing PR, no equivalent comment on the PBI:** post one full rich PBI comment headed `## PR updated — <title>`.
-- **Existing PR, equivalent comment exists:** skip when nothing material changed. If commits, verification, or preview proof changed, post a short `## PR updated — <title>` comment containing only the delta.
-- **PR thread comment:** optional, and only for an existing PR when reviewers need a visible delta (new verification/proof, or the user asked). Never post a PR comment on initial creation that merely repeats the description.
+- **Existing PR, equivalent comment exists:** skip when nothing material changed. If commits, verification, or preview material changed, post a short `## PR updated — <title>` comment containing only the delta.
+- **PR thread comment:** optional, and only for an existing PR when reviewers need a visible delta (new verification/preview material, or the user asked). Never post a PR comment on initial creation that merely repeats the description.
 
 ### Deduplicate before posting
 
@@ -216,7 +216,7 @@ curl -sS -X POST \
   --data-binary @<scratchpad>/pbi-comment.html.json
 ```
 
-Comment template — author in markdown, post as HTML (Azure DevOps renders headings, lists, bold, links and code spans). **Keep the comment brief**: heading + changes + verification (+ real proof). No status/branch meta — the ticket already shows the state, the branch and the PR link. **Preview lists only real proof** (screenshots, video, docs) — never the PR itself. Use `PR opened` only for a newly created PR; use `PR updated` for an existing PR. For delta updates, omit sections with no new information:
+Comment template — author in markdown, post as HTML (Azure DevOps renders headings, lists, bold, links and code spans). **Keep the comment brief**: heading + changes + verification (+ preview material). No status/branch meta — the ticket already shows the state, the branch and the PR link. **The Preview section lists only real captures** (screenshots, video, docs) — never the PR itself. Use `PR opened` only for a newly created PR; use `PR updated` for an existing PR. For delta updates, omit sections with no new information:
 
 ```markdown
 ## PR opened — <title>
@@ -262,7 +262,7 @@ Before posting, verify every link in the payload returns `200` (attachment URLs)
 
 ## Step 7 — Report
 
-Print the canonical PR URL and number, state it is a **draft into `dev`**, whether it was created, reused unchanged, or updated, list attachments uploaded/skipped as duplicates (or note proof was skipped / deferred pending user OK), confirm the description summary was user-approved, and confirm which PBI/PR comments were posted or skipped as duplicates (or why not).
+Print the canonical PR URL and number, state it is a **draft into `dev`**, whether it was created, reused unchanged, or updated, list attachments uploaded/skipped as duplicates (or note preview material was skipped / deferred pending user OK), confirm the description summary was user-approved, and confirm which PBI/PR comments were posted or skipped as duplicates (or why not).
 
 ## Edge cases
 
@@ -271,7 +271,7 @@ Print the canonical PR URL and number, state it is a **draft into `dev`**, wheth
 - **Completed/abandoned PR for the same source→dev:** not a blocker; only active PRs are reused.
 - **`az repos pr update` resets the PR to non-draft:** any update (description, title) can flip `isDraft` back to `false`. Re-run `az repos pr update --id <id> --draft true` after every update and verify the response.
 - **Existing duplicate comments:** dedupe means do not add another copy. Never edit/delete history unless the user explicitly asks for cleanup.
-- **No ticket in branch or commits:** derive the title from the commits; ask the user if it is unclear. No ticket also means no video attachment and no PBI comment — proof defaults to screenshots only; note it in the report.
+- **No ticket in branch or commits:** derive the title from the commits; ask the user if it is unclear. No ticket also means no video attachment and no PBI comment — preview material defaults to screenshots only; note it in the report.
 - **PBI comment / video upload fails:** report the exact API error; the PR still stands. Never retry blindly.
 - **`az` not authenticated:** ask the user to `az login` / configure the org; never guess credentials.
 - **PR create/update fails (e.g. branch not found):** report the exact `az` error, don't retry blindly.
@@ -288,14 +288,14 @@ Print the canonical PR URL and number, state it is a **draft into `dev`**, wheth
 | Plain-text PBI comment | Comments API stores HTML and ignores `format: "markdown"` — convert markdown to HTML before posting |
 | Invented PR URL (`_pullrequestreview/...`) | Canonical `_git/ROMTechStaffApp/pullrequest/<id>` only; verify it returns 200 before posting |
 | Posting a link without checking it | Verify every URL in the payload returns 200 first (ADO bearer token for dev.azure.com links) |
-| PR link inside the PBI comment | Never — the ticket is auto-linked to the PR; Preview lists only real proof |
+| PR link inside the PBI comment | Never — the ticket is auto-linked to the PR; the Preview section lists only real captures |
 | Status/branch meta in the PBI comment | Leave it out — the ticket already shows state, branch and PR link; keep the comment brief |
 | Skipping the PBI comment | Post it after PR creation/reuse unless an equivalent comment exists; skip only for duplicates, missing ticket id, or API failure |
-| Generating proof without asking | Ask first; `using-my-presenter` runs only on user OK |
+| Generating preview material without asking | Ask first; `using-my-presenter` runs only on user OK |
 | Creating before the summary is approved | Show title + description and get explicit OK |
 | Creating a duplicate PR | Query active PRs for this exact source→dev first; reuse the existing one |
 | Overwriting human PR description edits | Show the diff and ask what to preserve; never silently overwrite |
 | Reposting the same PBI/PR comment on a rerun | Fetch existing comments, normalize, skip exact/equivalent duplicates; post only a short delta when details changed |
 | Reattaching the same screenshot | List PR attachments first and skip matching content hashes |
-| Linking or mentioning local filesystem paths | Proof references are ADO attachment URLs only; local capture dirs never appear in descriptions or comments |
+| Linking or mentioning local filesystem paths | Preview references are ADO attachment URLs only; local capture dirs never appear in descriptions or comments |
 | PR comment that repeats a brand-new description | No PR thread comment on initial creation unless the user asked; use comments only for reviewer-visible deltas |

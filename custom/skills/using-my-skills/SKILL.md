@@ -70,8 +70,8 @@ Classify the task, then pick the smallest pipeline that fits:
 
 1. Designate exactly one **orchestrator**. It clarifies ambiguity, writes the spec and per-ticket plans (`brainstorming` → `writing-plans`), maps file ownership, and maintains the durable checkpoint at `<project shared dir>/.superpowers/CURRENT_TASK.md` (see the task-continuity policy — update it after each milestone, when blocked, and before interruptions).
 2. For each ticket, **synchronously**: orchestrator hands a scoped subtask + acceptance criteria to **one implementation sub-agent** → dedicated **QA sub-agent** validates → orchestrator updates the checkpoint, then the next ticket starts. Sequential by default; no parallel fan-out.
-3. One **dedicated QA sub-agent** per workstream, kept across it. It invokes `using-my-qa`, gets clarified intent, acceptance criteria, diffs, risks, and environment prerequisites, and reports files/behavior/evidence — never a bare "passed".
-4. QA failure → route finding + evidence back to the implementation sub-agent, re-validate. Cap at three fix cycles per workstream, then stop and escalate with evidence.
+3. One **dedicated QA sub-agent** per workstream, kept across it. It invokes `using-my-qa`, gets clarified intent, acceptance criteria, diffs, risks, and environment prerequisites, and reports files/behavior/captures — never a bare "passed".
+4. QA failure → route finding + captures back to the implementation sub-agent, re-validate. Cap at three fix cycles per workstream, then stop and escalate with the specifics.
 5. **Fast mode** (explicit user request only): multiple implementation sub-agents may run in parallel, but two tickets touching the same file never run concurrently.
 
 ### Model tiers
@@ -98,7 +98,7 @@ Non-negotiable, across all skills:
 3. **Push back when warranted.** Flag clear problems with concrete downsides and an alternative. Accept an informed override.
 4. **Enforce simplicity.** Prefer the boring, obvious solution; abstractions must earn their complexity.
 5. **Scope discipline.** Touch only what was asked; no drive-by refactors, no deleting what you don't understand.
-6. **Verify, don't assume.** "Seems right" is never sufficient — evidence (tests, build, runtime) or it's not done.
+6. **Verify, don't assume.** "Seems right" is never sufficient — verification output (tests, build, runtime) or it's not done.
 
 ## Task → Skill Patterns
 
@@ -137,6 +137,6 @@ These thoughts mean STOP — you're rationalizing:
 - Running `brainstorming` on a self-contained instruction — or skipping it on a vague one.
 - Spawning parallel sub-agents without an explicit fast-iteration request from the user.
 - Running implementation on a frontier model.
-- Accepting a QA report that only says "passed" — it must include files, behavior, evidence.
+- Accepting a QA report that only says "passed" — it must include files, behavior, captures.
 - Skipping the final quality gate on a code change.
 - Designing UI from memory instead of querying `ui-ux-pro-max` first.
