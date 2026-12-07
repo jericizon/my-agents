@@ -1,21 +1,22 @@
 ---
 name: create-dr
-description: Use when the user asks for a daily report, DR, standup report, timesheet, work report, or a summary of what they worked on for a day or date range — "create dr", "generate my daily report", "what did I do yesterday/this week", "DR for nov 21", "report for nov 1 to nov 24" — including server maintenance, investigations, estimates and other work that never reached git.
+description: Use when the user asks for a daily report, DR, timesheet, work report, or a summary of what they worked on for a day or date range — "create dr", "generate my daily report", "what did I do yesterday/this week", "DR for nov 21", "report for nov 1 to nov 24" — including server maintenance, investigations, estimates and other work that never reached git.
 ---
 
 # Create DR (Work Report)
 
 ## Overview
 
-Build a per-day, per-activity work report for a local-time window across the whole workspace. Activity data comes from:
+Build a per-day, per-activity work report for a local-time window in the current project scope. The default scope is the current git repository root when run inside a repository, otherwise the current directory. Include other repositories only when the user explicitly asks for a wider or whole-workspace scan. Activity data comes from:
 
-- git commits by the user in every repository under the workspace, plus today's uncommitted changes
-- Claude Code session logs (`~/.claude/projects/*/*.jsonl`): what the user asked for, and commands run on remote servers (ssh, scp, rsync, systemctl, …)
+- git commits by the user in the scan scope, plus today's uncommitted changes
+- Claude Code and Devin CLI session logs (`~/.claude/projects/*/*.jsonl`, `~/.local/share/devin/cli/transcripts/*.json`) whose recorded working directory is inside the scan scope: what the user asked for, and commands run on remote servers (ssh, scp, rsync, systemctl, …)
 
 That second source picks up the work git never sees: server maintenance, incident checks, data syncs, estimates, handovers and reviews.
 
 Core principles:
 
+- **Current project by default.** Do not pull in sibling repositories unless the user explicitly asks for a cross-repository, wider-directory, or whole-workspace report.
 - **Traceable or silence.** Every bullet traces to a commit or a session event. Never invent work to fill a day.
 - **Read-only.** Never write to, stage or commit in the user's repositories, and never touch a remote server while building the report.
 - **First-person outcome narrative.** The report should read like the user's own daily report: task accomplishments and outcomes, not assistant activity narration.
@@ -33,14 +34,19 @@ Default: today, local midnight → now. Parse natural ranges in the machine's lo
 python3 <skill-dir>/scripts/dr.py collect --since 2026-11-01 --until 2026-11-24 --out <scratchpad>/evidence.json
 ```
 
+- Run `collect` from the user's current directory. Its default scope is the containing git repository root; outside a repository it is the current directory itself.
+- Pass `--workspace <dir>` only when the user explicitly asks to include other repositories or a wider scan, for example `--workspace ~/Workspace` for the whole workspace.
 - `--until` with a bare date includes that whole day. Datetimes (`2026-11-21T22:00`) work for both ends.
-- `--workspace` defaults to `~/Workspace`, else `~/workspace`. `--author` defaults to the global `git config user.name`.
+- `--author` defaults to the scan repository's `git config user.name`, which falls back to the global one.
+- Session logs without recorded `cwd` metadata cannot be tied to the scan scope and are ignored rather than guessed.
 - Output lines:
-  - `C`: a commit in local time, or `wip:<repo>` for an uncommitted file changed today, with `[TICKET]` when one was found. The repo is its path relative to the workspace.
+  - `C`: a commit in local time, or `wip:<repo>` for an uncommitted file changed today, with `[TICKET]` when one was found. The repo is its path relative to the scan root, or the repository directory name when the scan root is that repository.
   - `S`: a session, with its project and time span.
   - `T`: the session's active blocks. Use them to pick slice boundaries.
   - `P`: a user prompt, cut to 300 characters.
   - `R`: a remote/server command. IPs appear as stable aliases (`host1`, `host2`, …); work out each server's role from the prompts.
+  - `E`: a file a session edited (Edit or Write tool), with its edit count and time span. Edits can be uncommitted, so they are work even when no commit shows them.
+  - `G`: a git push or commit, or a PR or work-item change, run from a session. A branch such as `JI/PBI/18895` names the ticket.
 - If the output ends with `WARNING: possible pasted credentials`, tell the user which sessions hold a pasted credential and that it is stored in plain text in the session log. Recommend revoking it. The collected file already has it redacted.
 
 ## Step 3 — Map activity data to activities
@@ -148,7 +154,7 @@ Contract:
 
 ## Edge cases
 
-- **No activity in the window:** say so plainly and suggest a wider range or a different `--author`.
+- **No activity in the window:** say so plainly and suggest a wider range, a different `--author`, or — only if the user asked for cross-repository work — an explicit wider `--workspace` scan.
 - **No ticket keys anywhere:** render the report with `—` tickets and descriptive activities.
 - **No session logs:** the report is git-only. Mention that limitation in chat without adding implementation noise to the report.
 
@@ -156,7 +162,7 @@ Contract:
 
 | Mistake | Correct behaviour |
 |---|---|
-| Scanning only the current repository | `collect` scans the whole workspace, so run it from anywhere |
+| Scanning every repository by default | Run `collect` from the user's current directory so it stays in the current project; pass `--workspace` only when the user explicitly asks for a wider scan |
 | Reporting only commits | Session prompts and `R` lines are traceable activity; server work gets `[server]` bullets |
 | Showing internal noise by default | Keep commit ids, branch names, timestamps, repository paths, and hour estimates out unless the user explicitly asks for them |
 | Writing assistant narration | Write first-person user accomplishments such as “Implemented…” or “Reviewed my assigned PBIs…” |

@@ -4,7 +4,8 @@
   dr.py collect --since 2026-11-01 --until 2026-11-24 [--workspace DIR] [--author NAME] --out evidence.json
   dr.py hours evidence.json mapping.json
 
-Dates are local time. A bare --until date includes that whole day.
+Dates are local time. A bare --until date includes that whole day. Without --workspace, collect scans the current
+git repository (or the current directory when outside a repo); --workspace explicitly widens the scan root.
 """
 import argparse, glob, json, os, re, subprocess, sys
 from collections import defaultdict
@@ -13,11 +14,13 @@ from datetime import datetime, timedelta
 TICKET = re.compile(r'\b([A-Z][A-Z0-9]{1,9}-\d{1,5})\b')
 NOT_TICKET = set('CVE UTF ISO RFC SHA MD GHSA CWE AES RSA HTTP HTTPS IPV UTC ES PHP NODE PR'.split())
 REMOTE = re.compile(r'\b(ssh|scp|rsync|sftp|kubectl|ansible|systemctl|journalctl|crontab|certbot|az|aws|gcloud)\b')
+GIT = re.compile(r'(?:^|[;&|(\n]\s*)(?:git (?:commit|push)|az repos pr (?:create|update|reviewer|set-vote)|az boards work-item (?:create|update)|gh pr (?:create|edit|review|merge))\b')
 # Pasted tokens: known prefixes, or 40+ char mixed runs outside URLs/paths (hex ids and ssh public keys skipped).
 SECRET = re.compile(r'\b(?:gh[pousr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{20,}|xox[abprs]-[\w-]{20,}|AKIA[0-9A-Z]{16})\b'
                     r'|(?<![/:\w])(?![0-9a-fA-F]+\b|AAAA)(?=[A-Za-z0-9+=]*\d)(?=[A-Za-z0-9+=]*[A-Za-z])[A-Za-z0-9+=]{40,}\b')
 IPV4 = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
 SKIP_DIRS = {'node_modules', 'vendor', '_shared', '.cache'}
+DEVIN_TRANSCRIPTS = '~/.local/share/devin/cli/transcripts/*.json'
 
 
 def blocks(times):
@@ -42,11 +45,32 @@ def sh(args, cwd):
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=120).stdout
 
 
+def scan_root(workspace):
+    if workspace:
+        return os.path.abspath(os.path.expanduser(workspace))
+    repo = sh(['git', 'rev-parse', '--show-toplevel'], os.getcwd()).strip()
+    return os.path.abspath(repo) if repo else os.getcwd()
+
+
+def repo_label(root, repo):
+    rel = os.path.relpath(repo, root)
+    return os.path.basename(os.path.abspath(root)) if rel == '.' else rel
+
+
+def within_scope(path, root):
+    try:
+        return os.path.commonpath([os.path.realpath(path), os.path.realpath(root)]) == os.path.realpath(root)
+    except (OSError, ValueError):
+        return False
+
+
 def find_repos(root):
+    root = os.path.abspath(root)
     for d, dirs, _ in os.walk(root):
         if '.git' in os.listdir(d):
             g = os.path.join(d, '.git')
-            if not (os.path.isfile(g) and '/worktrees/' in open(g).read()):  # worktrees repeat their main repo's commits
+            is_worktree = os.path.isfile(g) and '/worktrees/' in open(g).read()
+            if os.path.abspath(d) == root or not is_worktree:  # wide scans skip duplicate worktrees
                 yield d
             dirs[:] = []
             continue
@@ -67,13 +91,37 @@ def branch_ticket(repo, sha):
     return keys.pop() if len(keys) == 1 and None not in keys else None
 
 
+def devin_records(path):
+    """Map a Devin ATIF transcript onto the Claude record shape that collect() reads."""
+    try:
+        steps = json.load(open(path, errors='replace')).get('steps', [])
+    except ValueError:  # the running session is still being written
+        return []
+    recs = []
+    for st in steps:
+        m = st.get('message') if isinstance(st.get('message'), str) else ''
+        ts = re.sub(r'(\.\d{6})\d+', r'\1', st.get('timestamp') or '')  # ATIF timestamps carry nanoseconds
+        if st.get('source') != 'agent' and 'Current workspace directories:' in m:
+            block = m.split('Current workspace directories:', 1)[1].split('\n\n', 1)[0]
+            recs += [{'cwd': line.strip().removesuffix(' (cwd)')} for line in block.splitlines() if line.startswith(' ')]
+        if st.get('source') == 'user':
+            # shortcut: skill bodies look like long markdown headings, upgrade when Devin tags them
+            if not (m.startswith('# ') and len(m) > 300):
+                recs.append({'type': 'user', 'timestamp': ts, 'message': {'content': m}})
+        elif st.get('source') == 'agent':
+            tools = {'exec': 'Bash', 'edit': 'Edit', 'write': 'Write'}
+            items = [{'name': tools[tc['function_name']], 'input': tc.get('arguments') or {}} for tc in st.get('tool_calls') or [] if tc.get('function_name') in tools]
+            recs.append({'type': 'assistant', 'timestamp': ts, 'message': {'content': [x for x in items if isinstance(x['input'], dict)]}})
+    return recs
+
+
 def collect(a):
     s, u = parse_window(a.since, a.until)
-    ws = os.path.expanduser(a.workspace)
-    author = a.author or sh(['git', 'config', '--global', 'user.name'], ws).strip()
+    ws = scan_root(a.workspace)
+    author = a.author or sh(['git', 'config', 'user.name'], ws).strip()
     commits, wip = [], []
     for repo in find_repos(ws):
-        name = os.path.relpath(repo, ws)
+        name = repo_label(ws, repo)
         out = sh(['git', 'log', '--all', '--no-merges', f'--since={s.isoformat()}', f'--until={u.isoformat()}',
                   f'--author={author}', '--format=%H%x1f%cI%x1f%s%x1f%b%x1e'], repo)
         for rec in filter(str.strip, out.split('\x1e')):
@@ -89,19 +137,30 @@ def collect(a):
                     t = datetime.fromtimestamp(os.path.getmtime(p)).astimezone()
                     if max(s, today) <= t < u:
                         wip.append({'id': f'wip:{name}', 'repo': name, 'time': t.isoformat(), 'file': line[3:]})
-    sessions, flagged = defaultdict(lambda: {'events': [], 'prompts': [], 'remote': []}), set()
+    sessions, flagged = defaultdict(lambda: {'events': [], 'prompts': [], 'remote': [], 'edits': {}, 'git': []}), set()
     hosts = {}  # same IP -> same alias, so servers stay distinguishable without exposing addresses
 
     def clean(text):
         text = SECRET.sub('[redacted]', ' '.join(text.split()))
         return IPV4.sub(lambda m: hosts.setdefault(m.group(), f'host{len(hosts) + 1}'), text)
-    for f in glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')):
-        sid, proj = os.path.basename(f)[:8], os.path.basename(os.path.dirname(f))
-        for line in open(f, errors='replace'):
+    def read_jsonl(path):
+        for line in open(path, errors='replace'):
             try:
-                r = json.loads(line)
+                yield json.loads(line)
             except ValueError:
                 continue
+
+    def sources():
+        for f in glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')):
+            yield os.path.basename(f)[:8], os.path.basename(os.path.dirname(f)), list(read_jsonl(f))
+        for f in glob.glob(os.path.expanduser(DEVIN_TRANSCRIPTS)):
+            yield os.path.splitext(os.path.basename(f))[0], 'devin', devin_records(f)
+
+    for sid, proj, recs in sources():
+        cwds = {r['cwd'] for r in recs if r.get('cwd')}
+        if not cwds or not any(within_scope(cwd, ws) for cwd in cwds):
+            continue
+        for r in recs:
             if r.get('type') not in ('user', 'assistant') or not r.get('timestamp'):
                 continue
             t = datetime.fromisoformat(r['timestamp'].replace('Z', '+00:00')).astimezone()
@@ -122,13 +181,20 @@ def collect(a):
                     d['prompts'].append(f"{t:%m-%d %H:%M} " + clean(c)[:300])
             elif isinstance(c, list):
                 for x in c:
-                    cmd = (x.get('input') or {}).get('command', '') if isinstance(x, dict) and x.get('name') == 'Bash' else ''
+                    inp = (x.get('input') or {}) if isinstance(x, dict) else {}
+                    fp = inp.get('file_path') or ''
+                    if isinstance(x, dict) and x.get('name') in ('Edit', 'Write', 'MultiEdit') and fp and within_scope(fp, ws):
+                        e = d['edits'].setdefault(os.path.relpath(fp, ws), [t.isoformat(timespec='minutes')] * 2 + [0])
+                        e[1], e[2] = t.isoformat(timespec='minutes'), e[2] + 1
+                    cmd = inp.get('command', '') if isinstance(x, dict) and x.get('name') == 'Bash' else ''
                     if REMOTE.search(cmd):
                         d['remote'].append(f"{t:%m-%d %H:%M} " + clean(cmd)[:200])
+                    if GIT.search(cmd):
+                        d['git'].append(f"{t:%m-%d %H:%M} " + clean(cmd)[:160])
     ev = {'since': s.isoformat(), 'until': u.isoformat(), 'author': author, 'commits': commits + wip,
           'sessions': {k: dict(v) for k, v in sessions.items()}, 'possible_secrets_in': sorted(flagged)}
     json.dump(ev, open(a.out, 'w'), indent=1)
-    print(f"# author={author} commits={len(commits)} wip={len(wip)} sessions={len(sessions)} -> {a.out}")
+    print(f"# scope={ws} author={author} commits={len(commits)} wip={len(wip)} sessions={len(sessions)} -> {a.out}")
     for c in sorted(commits + wip, key=lambda c: c['time']):
         print(f"C {c['time'][:16]} {c['id']} {c['repo']} [{c.get('ticket') or '-'}] {c.get('subject', c.get('file'))}")
     for sid, d in sorted(sessions.items(), key=lambda kv: kv[1]['events'][0]):
@@ -140,6 +206,10 @@ def collect(a):
             print('  P', p)
         for r in dict.fromkeys(x[:90] for x in d['remote']):
             print('  R', r)
+        for rel, (a, b, n) in sorted(d['edits'].items()):
+            print(f"  E {rel} x{n} {a[5:10]} {a[11:16]}-{b[11:16]}")
+        for g in dict.fromkeys(x[:140] for x in d['git']):
+            print('  G', g)
     if flagged:
         print('\nWARNING: possible pasted credentials in sessions: ' + ', '.join(sorted(flagged)))
 
@@ -214,8 +284,7 @@ if __name__ == '__main__':
     c = sp.add_parser('collect')
     c.add_argument('--since', required=True)
     c.add_argument('--until', required=True)
-    c.add_argument('--workspace', default=next((d for d in ('~/Workspace', '~/workspace')
-                                                if os.path.isdir(os.path.expanduser(d))), '~/workspace'))
+    c.add_argument('--workspace', help='explicit wider scan root; default is the current git repository or current directory')
     c.add_argument('--author')
     c.add_argument('--out', required=True)
     h = sp.add_parser('hours')
