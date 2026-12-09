@@ -11,6 +11,7 @@ SOURCE_RULES="$SCRIPT_DIR/shared/rules/global_rules.md"
 SOURCE_POLICY="$SCRIPT_DIR/shared/policy/TASK_CONTINUITY.md"
 UPSTREAM_REPO="https://github.com/obra/superpowers.git"
 UI_UX_UPSTREAM_REPO="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git"
+PRIVATE_MIRRORS_CONF="$SCRIPT_DIR/private-mirrors.conf"
 # That repo ships 7 skills; only the design-intelligence core is imported.
 UI_UX_SKILL_ALLOWLIST=("ui-ux-pro-max")
 AGENTS_TARGET="$HOME/.agents"
@@ -418,6 +419,90 @@ copy_missing_skill_dirs() {
     done
 }
 
+# Skill sources may group skills in nested directories (custom/skills/<group>/<skill>).
+# The generated tree must stay flat because harnesses scan one level, so every directory
+# holding a SKILL.md is copied to the staging root by its basename. Group directories
+# themselves never appear in the output. Duplicate basenames fail loudly instead of
+# silently picking one.
+copy_skills_flat() {
+    local custom_dir="$1"
+    local staging="$2"
+    local skill_md skill_dir skill_name
+    local -A seen=()
+
+    while IFS= read -r skill_md; do
+        skill_dir="$(dirname "$skill_md")"
+        skill_name="$(basename "$skill_dir")"
+        if [ -n "${seen[$skill_name]:-}" ]; then
+            echo "ERROR: duplicate custom skill name '$skill_name':" >&2
+            echo "  ${seen[$skill_name]}" >&2
+            echo "  $skill_dir" >&2
+            return 1
+        fi
+        seen[$skill_name]="$skill_dir"
+        rm -rf "$staging/$skill_name"
+        cp -R "$skill_dir" "$staging/$skill_name"
+    done < <(find "$custom_dir" -type f -name SKILL.md | sort)
+}
+
+# Private mirrors are optional, additive content declared in the gitignored
+# private-mirrors.conf (one per line: <name> <clone-url> [skills-subdir], subdir
+# defaults to "skills"). A machine without access to the private remote must still
+# sync everything else, so failures here only warn — never abort the sync.
+#
+# The body is a subshell with explicit error propagation: errexit is unreliable
+# inside condition contexts, and a failed fetch must never report "up to date"
+# after resetting to stale refs.
+refresh_private_mirror() (
+    mirror="$1"
+    url="$2"
+    label="private mirror $3"
+
+    if [ ! -d "$mirror/.git" ]; then
+        git_network "$label.clone" clone --depth 1 "$url" "$mirror" &&
+            git -C "$mirror" remote rename origin upstream || exit 1
+    fi
+    cd "$mirror" || exit 1
+    ensure_upstream_remote "$url" || exit 1
+    git_network "$label.fetch" fetch upstream || exit 1
+    git reset --hard upstream/main
+)
+
+sync_private_mirrors() {
+    [ -f "$PRIVATE_MIRRORS_CONF" ] || return 0
+
+    local name url subdir mirror
+    while read -r name url subdir _; do
+        case "$name" in ''|\#*) continue ;; esac
+        subdir="${subdir:-skills}"
+        mirror="$SCRIPT_DIR/forks/$name"
+        echo "Syncing private mirror '$name'..."
+        if refresh_private_mirror "$mirror" "$url" "$name"; then
+            echo "Private mirror '$name' is up to date."
+        elif [ -d "$mirror/$subdir" ]; then
+            echo "WARNING: could not refresh private mirror '$name'; using its existing local state."
+        else
+            echo "WARNING: private mirror '$name' is unavailable; its skills will be missing from this sync."
+        fi
+    done < "$PRIVATE_MIRRORS_CONF"
+}
+
+copy_private_mirror_skills() {
+    local staging="$1"
+    [ -f "$PRIVATE_MIRRORS_CONF" ] || return 0
+
+    local name url subdir mirror_source
+    while read -r name url subdir _; do
+        case "$name" in ''|\#*) continue ;; esac
+        subdir="${subdir:-skills}"
+        mirror_source="$SCRIPT_DIR/forks/$name/$subdir"
+        if [ -d "$mirror_source" ]; then
+            echo "Copying private mirror '$name' skills..."
+            copy_skills_flat "$mirror_source" "$staging"
+        fi
+    done < "$PRIVATE_MIRRORS_CONF"
+}
+
 rebuild_generated_skills() {
     local superpowers_skills_source="$FORK_DIR/skills"
     local ui_ux_skills_source="$UI_UX_FORK_DIR/.claude/skills"
@@ -436,10 +521,11 @@ rebuild_generated_skills() {
     mkdir "$staging"
     cp -R "$superpowers_skills_source/." "$staging/"
     copy_missing_skill_dirs "$ui_ux_skills_source" "$staging" "ui-ux-pro-max" "${UI_UX_SKILL_ALLOWLIST[@]}"
+    copy_private_mirror_skills "$staging"
 
     if [ -d "$custom_skills_dir" ] && [ "$(ls -A "$custom_skills_dir")" ]; then
         echo "Copying custom skills..."
-        cp -R "$custom_skills_dir/." "$staging/"
+        copy_skills_flat "$custom_skills_dir" "$staging"
     fi
 
     # Swap in the finished tree only; a failed build leaves the previous tree in place.
@@ -469,6 +555,7 @@ setup_mirror_repo "$FORK_DIR" "$UPSTREAM_REPO" "Superpowers"
 setup_mirror_repo "$UI_UX_FORK_DIR" "$UI_UX_UPSTREAM_REPO" "ui-ux-pro-max"
 refresh_repo "$FORK_DIR" "$UPSTREAM_REPO" "Superpowers"
 refresh_repo "$UI_UX_FORK_DIR" "$UI_UX_UPSTREAM_REPO" "ui-ux-pro-max"
+sync_private_mirrors
 rebuild_generated_skills
 
 echo ""

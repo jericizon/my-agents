@@ -1,0 +1,14 @@
+# Private skill mirrors — one per line:
+#   <name> <clone-url> [skills-subdir]
+#
+# <name>   directory under forks/ the mirror clones into
+# <url>    clone URL of your private skills repo (ssh or local path both work)
+# <subdir> directory inside that repo holding the skills; defaults to "skills"
+#
+# Lines starting with # and blank lines are ignored. This file is gitignored —
+# copy it to private-mirrors.conf and fill in your own entries. Skills from
+# every mirror are flattened into the generated tree alongside public skills.
+# If a mirror is unreachable the sync only warns and continues without it.
+#
+# Example:
+# client-skills git@github.com:you/your-private-skills.git skills

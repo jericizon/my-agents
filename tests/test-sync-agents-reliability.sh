@@ -33,6 +33,8 @@ seed_remote() {
 }
 seed_remote "$SUPER_REMOTE" skills/sample-skill sample-skill
 seed_remote "$UIUX_REMOTE" .claude/skills/ui-ux-pro-max ui-ux-pro-max
+PRIVATE_REMOTE="$TEST_ROOT/remotes/private-skills.git"
+seed_remote "$PRIVATE_REMOTE" skills/priv-skill priv-skill
 
 # clone_fork <remote> <dir>: same layout the sync expects (upstream remote name).
 clone_fork() {
@@ -277,5 +279,51 @@ run_sync "$LOG" SYNC_MAX_ATTEMPTS=0 || rc=$?
 assert_contains "$LOG" "SYNC_MAX_ATTEMPTS must be an integer >= 1"
 assert_eq "$(calls)" 0 "invalid input must not reach the network"
 pass "invalid knob rejected before network use"
+
+# 13. Grouped custom skill directories (custom/skills/<group>/<skill>) are flattened into the generated tree.
+reset_case
+mkdir -p "$WORK/custom/skills/projectx/grouped-skill"
+printf -- '---\nname: grouped-skill\ndescription: fixture\n---\n' >"$WORK/custom/skills/projectx/grouped-skill/SKILL.md"
+rc=0
+run_sync "$LOG" || rc=$?
+assert_eq "$rc" 0 "sync with grouped custom skills should succeed"
+test -f "$SKILLS/grouped-skill/SKILL.md" || fail "grouped skill was not flattened into the generated tree"
+test ! -e "$SKILLS/projectx" || fail "group directory must not appear in the generated tree"
+rm -rf "$WORK/custom/skills/projectx"
+pass "grouped custom skills flattened into the generated tree"
+
+# 14. Duplicate custom skill names across groups fail the sync loudly, before the tree is swapped.
+reset_case
+mkdir -p "$WORK/custom/skills/other/custom-skill"
+printf -- '---\nname: custom-skill\ndescription: duplicate fixture\n---\n' >"$WORK/custom/skills/other/custom-skill/SKILL.md"
+rc=0
+run_sync "$LOG" || rc=$?
+[ "$rc" -ne 0 ] || fail "duplicate custom skill names must fail the sync"
+assert_contains "$LOG" "duplicate custom skill name"
+rm -rf "$WORK/custom/skills/other"
+pass "duplicate custom skill names rejected"
+
+# 15. Private mirrors declared in private-mirrors.conf are cloned, refreshed and flattened into the generated tree.
+reset_case
+echo "private-skills $PRIVATE_REMOTE skills" >"$WORK/private-mirrors.conf"
+rc=0
+run_sync "$LOG" || rc=$?
+assert_eq "$rc" 0 "sync with a private mirror should succeed"
+test -f "$SKILLS/priv-skill/SKILL.md" || fail "private mirror skill missing from the generated tree"
+assert_contains "$LOG" "Private mirror 'private-skills' is up to date"
+test ! -e "$SKILLS/skills" || fail "the mirror's skills subdirectory must not appear as a group"
+rm -f "$WORK/private-mirrors.conf"
+pass "private mirror skills included in generated tree"
+
+# 16. An unreachable private mirror only warns; the sync still succeeds without its skills.
+reset_case
+echo "broken-skills $TEST_ROOT/remotes/does-not-exist.git skills" >"$WORK/private-mirrors.conf"
+rc=0
+run_sync "$LOG" || rc=$?
+assert_eq "$rc" 0 "sync must succeed when a private mirror is unreachable"
+assert_contains "$LOG" "WARNING: private mirror 'broken-skills' is unavailable"
+test ! -e "$SKILLS/priv-skill" || fail "unreachable private mirror skills must not appear"
+rm -f "$WORK/private-mirrors.conf"
+pass "unreachable private mirror warns and sync continues"
 
 echo "PASS: sync-agents reliability"

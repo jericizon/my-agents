@@ -6,7 +6,7 @@ This repository manages the agent skills catalog: upstream mirrors, local overri
 - `forks/`: upstream mirror clones, gitignored and managed by `sync-agents.sh`.
   - `forks/superpowers-fork/`: mirror of `obra/superpowers` (primary skill source, 15 skills).
   - `forks/ui-ux-fork/`: mirror of `nextlevelbuilder/ui-ux-pro-max-skill`; only names in `UI_UX_SKILL_ALLOWLIST` (currently `ui-ux-pro-max`) are imported from `.claude/skills/`.
-- `custom/skills/`: editable local skills and overrides copied into the generated tree last (wins all name conflicts). `using-my-skills`, the single meta-skill entry point, lives here.
+- `custom/skills/`: editable local skills and overrides copied into the generated tree last (wins all name conflicts). `using-my-skills`, the single meta-skill entry point, lives here. Project-specific skills may be grouped one level down (e.g. `custom/skills/<project>/<skill>/`); sync flattens every directory holding a `SKILL.md` into the generated tree by basename, so group dirs never reach the runtime and duplicate basenames fail the sync. Private or client-specific skills must NOT live here — use a private mirror instead: a private repo cloned into `forks/` via `private-mirrors.conf` (gitignored; see `private-mirrors.conf.example`). Sync refreshes mirrors best-effort — an unreachable mirror only warns — and flattens their skills into the tree like custom skills. Never commit private client content to this public repository.
 - `superpowers-agents/skills/`: generated merge target, gitignored — never edit by hand.
 - `shared/rules/global_rules.md`, `shared/policy/TASK_CONTINUITY.md`: canonical global rules and the Universal AI Coding Agent Policy, symlinked into each harness config on sync.
 - `sync-agents.sh`: the only maintenance entrypoint (clone/refresh mirrors → rebuild generated tree → relink runtime paths, rules, policy → install git hooks).
@@ -15,7 +15,7 @@ This repository manages the agent skills catalog: upstream mirrors, local overri
 - `quota-recovery-controller.sh`, `tests/`, `docs/`, `tasks/`, `.superpowers/`.
 - `~/Workspace/_shared/<project>` (or `~/workspace/_shared/<project>`): central root for generated artifacts (specs, plans, QA reports, `.superpowers/` state). Created by `sync-agents.sh`; new generated content goes there — not into this repo — resolved per the Shared Workspace Artifacts contract in `shared/rules/global_rules.md`.
 
-Keep new skills in `custom/skills/<skill-name>/SKILL.md` and mirror the existing folder pattern.
+Keep new skills in `custom/skills/<skill-name>/SKILL.md` — or `custom/skills/<group>/<skill-name>/SKILL.md` for project-specific ones — and mirror the existing folder pattern.
 
 ## Build, Test, and Development Commands
 Run from repository root unless noted.
