@@ -120,27 +120,28 @@ No work activity was found on <date> within the partial <time range> slice.   �
 ## Detail — 2026-11-27
 
 **PBI readiness review and ticket triage**
-- Reviewed my assigned PBIs and identified which items were ready for QA handoff and which were still blocked or externally dependent.
-- Worked through the active tickets one at a time to avoid overlapping changes.
+- I reviewed my assigned PBIs and identified which items were ready for QA handoff and which were still blocked or externally dependent.
+- I worked through the active tickets one at a time to avoid overlapping changes.
 
-**PBI-18300 — Staff card Team, Direct Reports and Work Phone fields**
-- Implemented the org-chart Team field on the staff card.
-- Fixed the org-unit cache wiring, validated the regression tests and required gates, and opened PR 27541 for review.
+**PBI-18300 — staff card org-chart fields**
+- I implemented the org-chart Team field so staff can see it on the staff card.
+- I fixed the org-unit cache wiring, validated the regression tests and required gates, and opened PR 27541 for review.
 
-**PBI-18506 — Stale page after deploy: guard staff-facing forms**
-- Moved the stale-deploy guard into shared code and applied it to the affected staff-facing actions.
-- Added regression coverage, passed the full test suite and build, and opened PR 27550.
+**PBI-18506 — stale page after deploy on staff forms**
+- I moved the stale-deploy guard into shared code so staff-facing forms no longer act on outdated pages.
+- I added regression coverage, passed the full test suite and build, and opened PR 27550.
 ````
 
 Contract:
 
-- Write as the user's own report. Use first-person possessive where helpful: “Reviewed my assigned PBIs…”, “Implemented…”, “Verified that I did not…”. Never write “the assistant”, “Reviewed only PBIs assigned to <name>…”, or other agent/activity-log narration.
-- Use past-tense accomplishment bullets. Focus on what was completed, what was validated, what PR/ticket was updated, and any remaining blocker.
+- Write as the user's own report. Bullets use first person, plain words, and one sentence per bullet — “I implemented…”, “I reviewed my assigned PBIs…”, “I verified that…”. Never write “the assistant”, “Reviewed only PBIs assigned to <name>…”, or other agent/activity-log narration.
+- Use past-tense accomplishment bullets. Say what changed and what user-visible outcome it produced, so the reader understands the work without opening the ticket or reading commits — “I implemented the org-chart Team field so staff can see it on the staff card”, not “Implemented the org-chart Team field”. Never copy commit subjects. Focus on what was completed, what was validated, what PR/ticket was updated, and any remaining blocker.
 - The default report must omit estimated hours, hour-estimation explanations, commit ids, branch names, commit timestamps, repository-path detail lines, and raw command lines. If the user explicitly asks for one of those details, include only the requested detail.
 - Ticket numbers, PR numbers, blocker names, and environment names may remain when they are useful handoff detail.
 - **Summary:** one row per active date, in chronological order, with the weekday. Use `None` for server changes when no remote server or cloud environment was changed. The line after the table lists dates in the window with no activity.
 - **Tasks Completed:** no hours column. Use the same ordering as Detail; chronological execution order is preferred unless the user asks for another grouping. The Ticket column is `—` when there is no key.
-- **Detail:** one `##` or `###` section per active date. Each activity is a bold line, `**TICKET — Title**`, or `**Title**` when there is no real ticket, followed by 1–4 first-person past-tense bullets synthesised from the prompts, commits, and `R` lines.
+- **Detail:** one `##` or `###` section per active date. Each activity is a bold line, `**TICKET — plain-language ticket context**`, or `**plain-language context**` when there is no real ticket — use the ticket title when it is already plain, otherwise translate technical wording into the simple feature, screen, or behavior so the reader understands what the ticket is about without opening it. Follow the header with 1–4 first-person past-tense bullets synthesised from the prompts, commits, and `R` lines.
+- **PR and review states.** Never name a reviewer — review states stay general ("opened PR 27541 for review", "waiting on review"); the reader already knows who reviews. When work ended with the PR still in draft, say `still in draft` plus the reason why, and never write "not yet ready for review" — the draft already says that. To find the reason, read the PBI discussion and PR threads and name the dependency PR or blocker they mention; when nothing explains it, `still in draft` alone is fine.
 - `[server]` at the start of any bullet whose work ran on a remote server.
 - **Server names:** use the server's role ("VG production web-3", "HICMR staging host"). Never write IPs, usernames, key file names or credentials.
 - **Previous report:** if the user points to an earlier report for the same window, mention differences beside the new summary without restoring commit/branch/hour noise unless requested.
@@ -165,7 +166,7 @@ Contract:
 | Scanning every repository by default | Run `collect` from the user's current directory so it stays in the current project; pass `--workspace` only when the user explicitly asks for a wider scan |
 | Reporting only commits | Session prompts and `R` lines are traceable activity; server work gets `[server]` bullets |
 | Showing internal noise by default | Keep commit ids, branch names, timestamps, repository paths, and hour estimates out unless the user explicitly asks for them |
-| Writing assistant narration | Write first-person user accomplishments such as “Implemented…” or “Reviewed my assigned PBIs…” |
+| Writing assistant narration | Write first-person user accomplishments such as “I implemented…” or “I reviewed my assigned PBIs…” |
 | Guessing a ticket for keyless work | Use a descriptive activity key with `—` as the ticket |
 | One bullet per prompt or command | Synthesise 1–4 bullets of what was achieved |
 | IPs, usernames or tokens in bullets | Server roles only; credentials are reported to the user, never written down |
