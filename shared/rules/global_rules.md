@@ -172,6 +172,8 @@ Before changing code:
 
 Prefer extending existing code over introducing new abstractions.
 
+Fix defects you introduce. Report pre-existing, unrelated issues separately in the completion report — never silently refactor them into the change.
+
 Do not modify or invent code blindly.
 
 ---
@@ -217,7 +219,7 @@ For QA and validation:
 1. Follow the Superpowers QA workflow.
 2. Use the most relevant testing/review skill available.
 3. Generate realistic test scenarios.
-4. Consider edge cases and regressions.
+4. Consider edge cases, regressions, async races, resource leaks, and performance impact.
 5. Validate business impact.
 6. Verify acceptance criteria.
 
@@ -460,3 +462,11 @@ Before marking work complete:
 * No known blocking issues
 
 Do not mark a task complete if validation or QA has not been performed.
+
+## COMPLETION REPORT
+
+Report concisely under these sections, omitting empty ones: **Implemented**, **Issues Found**, **Issues Fixed**, **Remaining Issues**, **Verification**.
+
+* Every finding carries a severity (Critical/High/Medium/Low), a status (confirmed/suspected), and a `file:line` reference.
+* Verification lists the exact commands run and their results, plus anything skipped or blocked and why.
+* Never claim a check passed that was not run.
