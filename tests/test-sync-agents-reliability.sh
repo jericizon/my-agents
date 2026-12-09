@@ -299,7 +299,7 @@ printf -- '---\nname: custom-skill\ndescription: duplicate fixture\n---\n' >"$WO
 rc=0
 run_sync "$LOG" || rc=$?
 [ "$rc" -ne 0 ] || fail "duplicate custom skill names must fail the sync"
-assert_contains "$LOG" "duplicate custom skill name"
+assert_contains "$LOG" "duplicate skill name"
 rm -rf "$WORK/custom/skills/other"
 pass "duplicate custom skill names rejected"
 
@@ -325,5 +325,23 @@ assert_contains "$LOG" "WARNING: private mirror 'broken-skills' is unavailable"
 test ! -e "$SKILLS/priv-skill" || fail "unreachable private mirror skills must not appear"
 rm -f "$WORK/private-mirrors.conf"
 pass "unreachable private mirror warns and sync continues"
+
+# 17. A private mirror whose URL is a local directory is a live source: skills are symlinked,
+# edits propagate without re-running sync, and the source repo is never cloned or modified.
+reset_case
+LIVE_SRC="$TEST_ROOT/live-skills"
+mkdir -p "$LIVE_SRC/skills/live-skill"
+printf -- '---\nname: live-skill\ndescription: v1\n---\n' >"$LIVE_SRC/skills/live-skill/SKILL.md"
+echo "live-skills $LIVE_SRC skills" >"$WORK/private-mirrors.conf"
+rc=0
+run_sync "$LOG" || rc=$?
+assert_eq "$rc" 0 "sync with a live local private source should succeed"
+test -L "$SKILLS/live-skill" || fail "live-source skill must be a symlink, not a copy"
+assert_eq "$(readlink "$SKILLS/live-skill")" "$LIVE_SRC/skills/live-skill"
+printf -- '---\nname: live-skill\ndescription: v2-edited\n---\n' >"$LIVE_SRC/skills/live-skill/SKILL.md"
+assert_contains "$SKILLS/live-skill/SKILL.md" "v2-edited"
+test ! -d "$WORK/forks/live-skills" || fail "live local sources must not be cloned into forks"
+rm -f "$WORK/private-mirrors.conf"
+pass "live local private sources symlinked; edits propagate without sync"
 
 echo "PASS: sync-agents reliability"

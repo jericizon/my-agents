@@ -424,9 +424,10 @@ copy_missing_skill_dirs() {
 # holding a SKILL.md is copied to the staging root by its basename. Group directories
 # themselves never appear in the output. Duplicate basenames fail loudly instead of
 # silently picking one.
-copy_skills_flat() {
-    local custom_dir="$1"
+flatten_skills_into() {
+    local source_dir="$1"
     local staging="$2"
+    local mode="$3"
     local skill_md skill_dir skill_name
     local -A seen=()
 
@@ -434,15 +435,30 @@ copy_skills_flat() {
         skill_dir="$(dirname "$skill_md")"
         skill_name="$(basename "$skill_dir")"
         if [ -n "${seen[$skill_name]:-}" ]; then
-            echo "ERROR: duplicate custom skill name '$skill_name':" >&2
+            echo "ERROR: duplicate skill name '$skill_name' in $source_dir:" >&2
             echo "  ${seen[$skill_name]}" >&2
             echo "  $skill_dir" >&2
             return 1
         fi
         seen[$skill_name]="$skill_dir"
         rm -rf "$staging/$skill_name"
-        cp -R "$skill_dir" "$staging/$skill_name"
-    done < <(find "$custom_dir" -type f -name SKILL.md | sort)
+        if [ "$mode" = link ]; then
+            ln -s "$skill_dir" "$staging/$skill_name"
+        else
+            cp -R "$skill_dir" "$staging/$skill_name"
+        fi
+    done < <(find "$source_dir" -type f -name SKILL.md | sort)
+}
+
+copy_skills_flat() {
+    flatten_skills_into "$1" "$2" copy
+}
+
+# Live local sources are symlinked, not copied: edits in the working repo reach every
+# runtime instantly with no sync run. Adding a brand-new skill directory still needs
+# one sync so its symlink is created.
+link_skills_flat() {
+    flatten_skills_into "$1" "$2" link
 }
 
 # Private mirrors are optional, additive content declared in the gitignored
@@ -475,6 +491,10 @@ sync_private_mirrors() {
     while read -r name url subdir _; do
         case "$name" in ''|\#*) continue ;; esac
         subdir="${subdir:-skills}"
+        if [ -d "$url/$subdir" ]; then
+            echo "Private mirror '$name' is a live local source: $url"
+            continue
+        fi
         mirror="$SCRIPT_DIR/forks/$name"
         echo "Syncing private mirror '$name'..."
         if refresh_private_mirror "$mirror" "$url" "$name"; then
@@ -495,6 +515,14 @@ copy_private_mirror_skills() {
     while read -r name url subdir _; do
         case "$name" in ''|\#*) continue ;; esac
         subdir="${subdir:-skills}"
+        if [ -d "$url/$subdir" ]; then
+            mirror_source="$url/$subdir"
+            if [ -d "$mirror_source" ]; then
+                echo "Linking live local private source '$name' skills..."
+                link_skills_flat "$mirror_source" "$staging"
+            fi
+            continue
+        fi
         mirror_source="$SCRIPT_DIR/forks/$name/$subdir"
         if [ -d "$mirror_source" ]; then
             echo "Copying private mirror '$name' skills..."

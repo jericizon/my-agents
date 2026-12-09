@@ -10,5 +10,11 @@
 # every mirror are flattened into the generated tree alongside public skills.
 # If a mirror is unreachable the sync only warns and continues without it.
 #
-# Example:
+# Local paths whose skills subdir exists are LIVE sources: their skills are
+# symlinked into the runtime instead of copied, so edits apply instantly with no
+# sync run (adding a brand-new skill directory still needs one sync). Remote
+# URLs are cloned into forks/ and copied on each sync.
+#
+# Examples:
 # client-skills git@github.com:you/your-private-skills.git skills
+# client-skills /home/you/Workspace/client/private-skills skills
