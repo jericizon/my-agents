@@ -45,6 +45,7 @@ Task arrives
     ├── Writing/running tests? ──────────→ test-driven-development
     ├── Something broke? ────────────────→ systematic-debugging
     ├── Reviewing code? ─────────────────→ requesting-code-review
+    │   ├── A pull request / PR link? ──→ using-my-reviewer
     │   └── Processing feedback? ───────→ receiving-code-review
     ├── Live app / real-user QA? ────────→ using-my-qa
     ├── Demo recording? ─────────────────→ using-my-presenter
@@ -115,6 +116,7 @@ Non-negotiable, across all skills:
 | Product UI (dashboards, admin, app screens) | brainstorming → ui-ux-pro-max → implementation → using-my-qa |
 | Styling / visual polish / charts | ui-ux-pro-max |
 | Browser / live QA | using-my-qa |
+| Review, approve or merge a PR | using-my-reviewer |
 | Demo recording | using-my-presenter |
 | Ship / release | finishing-a-development-branch → verification-before-completion |
 

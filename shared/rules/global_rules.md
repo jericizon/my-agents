@@ -149,6 +149,7 @@ Automatically invoke the most relevant skill(s).
 | UI/UX or Visual Design | ui-ux-pro-max; + using-my-designer for existing-UI redesigns |
 | Testing                | test-driven-development                        |
 | Code Review            | requesting-code-review                         |
+| Pull Request Review    | using-my-reviewer                              |
 | Live QA                | using-my-qa                                        |
 | Validation             | verification-before-completion                 |
 | Unclear Requirements   | brainstorming                                  |
@@ -380,6 +381,8 @@ Forbidden — instruct the user to run these manually:
 * Force push (--force, --force-with-lease)
 * git reflog expire, git gc --prune=now, git prune (erase recovery data)
 * git filter-branch, git filter-repo (history rewrites)
+
+Pull requests on a git platform (GitHub, Azure DevOps, Bitbucket, GitLab): approve or merge one only with the user's explicit go signal for that specific PR, pinned to the reviewed commit. Never bypass branch rules.
 
 Never modify repository history.
 Any other git command that could delete files, discard changes, or rewrite history requires explicit user confirmation before running.

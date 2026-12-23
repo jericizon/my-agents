@@ -190,6 +190,7 @@ Repo tests run offline in temp directories, with fake `git`, `pgrep`, and harnes
 bash tests/test-reliability-lib.sh
 bash tests/test-sync-agents-reliability.sh
 bash tests/test-quota-recovery-controller.sh
+bash tests/test-using-my-reviewer.sh
 ```
 
 Upstream Superpowers skill tests, from repo root:
