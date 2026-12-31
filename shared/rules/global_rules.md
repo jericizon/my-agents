@@ -155,8 +155,18 @@ Automatically invoke the most relevant skill(s).
 | Unclear Requirements   | brainstorming                                  |
 | Final Validation       | verification-before-completion                 |
 | Ship / Merge           | finishing-a-development-branch                 |
+| Goal run (`/goal`)     | using-my-skills first (mandatory), then the skills it routes to |
 
 Use only the skills relevant to the task.
+
+### Goal Runs
+
+Whenever a goal is started or resumed — the `goal` skill, `/goal`, or the harness equivalent — `using-my-skills` is a must-load:
+
+* Invoke `using-my-skills` first, before planning, exploring, clarifying, or implementing.
+* Follow its routing so every skill the goal needs is loaded and this workflow is followed end to end.
+* Re-invoke it when a goal resumes after a context reset, compaction, or a new session.
+* Never skip it because the goal looks simple or narrow. If it is unavailable, say so and route with the table above.
 
 ---
 
